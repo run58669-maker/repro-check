@@ -203,7 +203,7 @@ Scripts that reproduce the tested rows are in `repro/`. The raw log with times i
 - `repro_check.py`: the agent.
 - `samples/`: five draft reports. `report1` to `report3` are my first two findings written as if they were new; both turned out to be duplicates. `report4` and `report5` are a complete and a careless draft of the third.
 - `runs/`: JSON output of real runs. `runs/boolean_design/`, `runs/reverted_design/` and `runs/experiments/` hold output from earlier designs.
-- `demo/transcript.txt`: one recorded terminal session with every command in this README. It shows 30 tests; one rule and its test were added after the recording. `docs/demo.mp4`: the demo video, a replay of that transcript rendered by `demo/make_video.py`. `demo/script.md`: its scenes and captions.
+- `demo/transcript.txt`: one recorded terminal session with every command in this README. It shows 30 tests; one rule and its test were added after the recording. `docs/demo.mp4`: the demo video, a replay of that transcript rendered by `demo/make_video.py`; `docs/` is only in the project repository, not in the copy under `cortensor/community-projects`. `demo/script.md`: its scenes and captions.
 - `repro/second_turn.py`, `repro/why_rejected.py`, `repro/provider_503.py`, `repro/setup_config_path.py`: reproduction scripts for the findings.
 - `FINDINGS.md`: raw log of what was run and seen.
 - `tests/test_rules.py`: tests.
