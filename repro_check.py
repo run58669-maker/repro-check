@@ -174,12 +174,19 @@ VERDICT_INSTRUCTIONS = (
 
 
 # OpenMinion 0.1.25 adds a `task_update` argument to the model's first tool
-# call. Its schema marks `objective` optional, but the runtime rejects a
-# "start" without one and replaces the whole turn with a canned clarify
-# message (FINDINGS.md, finding 1). This sentence makes small models fill it.
+# call. The runtime rejects it, and replaces the whole turn with a canned
+# clarify message, in three cases seen here (FINDINGS.md):
+#   - operation "start" without `objective` (optional in the schema);
+#   - `user_quote` longer than 2048 characters (the model quotes the whole
+#     user message);
+#   - `user_quote` that is not an exact substring of the user message.
+# So every user message starts with one fixed short line, and this sentence
+# tells the model to quote exactly that line.
+FIRST_LINE = "Pre-flight this draft bug report."
 TASK_UPDATE_HINT = (
-    " If your tool call carries a task_update with operation start, always "
-    "include objective: one sentence restating the request."
+    " If your tool call carries a task_update: use operation start, set "
+    f"user_quote to exactly '{FIRST_LINE}' and nothing else, and always "
+    "include objective, one sentence restating the request."
 )
 CANNED_CLARIFY = "could not safely update the task conditions"
 MAX_ATTEMPTS = 3
@@ -238,6 +245,7 @@ def settle(verdict: Verdict, seen: dict) -> tuple[str, list[dict], list[int]]:
 def check(draft: str, *, repo: str, agent_id: str | None, timeout: int, debug: bool = False) -> dict:
     _state.update(repo=repo, calls=[], seen={}, verdict=None, verdict_error=None)
     session_id = "repro-check-" + uuid.uuid4().hex[:12]
+    request = f"{FIRST_LINE}\n\nRepository: {repo}\n\nDraft bug report:\n\n{draft}"
 
     search_turn, search_attempts = run_turn(
         lambda sid: Agent(
@@ -247,7 +255,7 @@ def check(draft: str, *, repo: str, agent_id: str | None, timeout: int, debug: b
             forced_tools=["search_issues"],
             session_id=sid,
         ),
-        f"Repository: {repo}\n\nDraft bug report:\n\n{draft}",
+        request,
         session_id=session_id + "-search",
         timeout=timeout,
         done=lambda: bool(_state["calls"]),
@@ -258,7 +266,7 @@ def check(draft: str, *, repo: str, agent_id: str | None, timeout: int, debug: b
         print(search_turn.text)
         print("calls:", _state["calls"], "attempts:", search_attempts)
 
-    # The verdict turn restates the draft and the search results instead of
+    # The verdict turn gets the draft and the search results again instead of
     # relying on session history, so it does not depend on what the first
     # session kept.
     found = "\n".join(
@@ -273,8 +281,7 @@ def check(draft: str, *, repo: str, agent_id: str | None, timeout: int, debug: b
             forced_tools=["submit_verdict"],
             session_id=sid,
         ),
-        f"Repository: {repo}\n\nDraft bug report:\n\n{draft}\n\n"
-        f"Issues the search returned:\n{found or 'none'}",
+        f"{request}\n\nIssues the search returned:\n{found or 'none'}",
         session_id=session_id + "-verdict",
         timeout=timeout,
         done=lambda: _state["verdict"] is not None,

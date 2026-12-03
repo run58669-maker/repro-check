@@ -36,6 +36,20 @@ Each entry: what I ran, what I saw, what I have not checked yet. Nothing here is
 - Scenario D: a second `Agent` built with the same `session_id` answered "You haven't asked about any order yet". Not checked whether history is per Agent instance or whether the model ignored it.
 - Free-tier Gemini: `gemini-3.6-flash` and `gemini-3.8-flash` returned `RATE_LIMITED` / HTTP 503 at 18:36; only `gemini-3.5-flash-lite` and `gemini-2.5-flash` answered.
 
+## 2026-12-03 19:00 JST: `doctor --check-turn` on 503, reproduced without a real provider
+
+- Ran: `repro/provider_503.py 503` and `repro/provider_503.py 429 20` (local stub, temporary config directory, no key).
+- Saw with 503: 9 requests at 0.0, 0.3, 0.9, 1.3, 1.6, 2.2, 2.7, 3.0, 3.6 seconds; doctor ran 12.7 s, exit code 1. With 429 and `Retry-After: 20`: 1 request; doctor ran 10.0 s.
+- Searched upstream issues for `doctor check-turn` and `retry 503`: no report of this. Draft: `samples/report3.md`.
+- Not checked: which retry layers produce nine; whether the count is documented anywhere.
+
+## 2026-12-03 19:05 to 19:15 JST: two more ways the same canned reply appears
+
+- `user_quote` over 2048 characters. With a 2,300-character user message the model copied the whole message into `task_update.user_quote`; `TaskContextUpdate` limits it to 2048, the turn was rejected three times in a row (`1 validation error for TaskContextUpdate ... string_too_long`). Related upstream: #804 (messages over 12,000 characters).
+- `user_quote` not an exact substring: `Task update must quote the latest user input`, seen twice in one search turn.
+- Moving the draft into `instructions` and keeping the user message to one line removed the rejections but the verdicts became wrong on all three samples (every check "NO", or "ready" for a draft with no Expected section). Not checked whether instructions are truncated or placed where the model weighs them less. Reverted.
+- Current design: the user message starts with one fixed short line and the instructions tell the model to quote exactly that line. 19:15 run: `report3` ready, 1 attempt per turn; `report2` likely_duplicate #719, 1 attempt per turn; `report1` stopped by the provider's free-tier rate limit (HTTP 429) before a verdict.
+
 ## 2026-12-03 18:41 and 18:42 JST: `repro_check.py` end to end
 
 - `samples/report1.md` (the doctor retry draft, no Expected section): verdict `needs_work`, `expected NO`, 3 searches, no duplicates. Output: `runs/20261203-184141-report1.json`.

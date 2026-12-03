@@ -122,14 +122,14 @@ The application owns four rules (`settle` and `search_issues` in `repro_check.py
 
 ### Why forced tools and not `output_type`
 
-On `gemini-3.5-flash-lite` and `gemini-2.5-flash`, plain turns and `output_type` turns ended with the runtime's canned reply "I could not safely update the task conditions" instead of a model answer. Forced-tool turns mostly did not. The cause and the workaround are in `FINDINGS.md`, finding 1. The workaround in this repository is one sentence in the instructions and a bounded retry (3 attempts, a fresh session each).
+On `gemini-3.5-flash-lite` and `gemini-2.5-flash`, plain turns and `output_type` turns ended with the runtime's canned reply "I could not safely update the task conditions" instead of a model answer. Forced-tool turns mostly did not. The runtime adds a `task_update` argument to the model's first tool call and rejects the turn when that argument is incomplete, too long, or not an exact quote of the user message; `FINDINGS.md` has the three cases with the exception text. The workaround in this repository has three parts: every user message starts with one fixed short line, the instructions tell the model to quote exactly that line and to include `objective`, and a turn is retried at most 3 times in a fresh session when the canned text comes back and the tool did not run.
 
 ## Building blocks tested
 
 | Block | Used here | Result on 0.1.25 with the `gemini` preset |
 |---|---|---|
 | `openminion setup --provider ... --no-chat` | yes | Works. Writes to `./.openminion/agents.json`; getting-started.md says `~/.openminion/agents.json`. |
-| `openminion doctor --check-turn` | yes | Works. Sent 9 requests in 30 seconds when the provider returned 503. |
+| `openminion doctor --check-turn` | yes | Works. Sends 9 requests in 3.6 seconds, with no growing delay, when the provider returns 503 (`repro/provider_503.py`, no real provider needed). |
 | `Agent.run` with `@tool` and `forced_tools` | yes | Works. This is what the tool is built on. |
 | `Agent.run`, plain turn | tested | First turn replaced by a canned clarify reply on both models that answered (upstream #719). |
 | `output_type` structured output | tested | Same canned reply; in one run the JSON arrived with backslash-escaped quotes and failed validation. |
@@ -157,8 +157,8 @@ Scripts that reproduce the tested rows are in `repro/`. The raw log with times i
 ## Files
 
 - `repro_check.py`: the agent.
-- `samples/`: two draft reports.
+- `samples/`: three draft reports.
 - `runs/`: JSON output of the two runs shown above.
-- `repro/second_turn.py`, `repro/why_rejected.py`: reproduction scripts for the findings.
+- `repro/second_turn.py`, `repro/why_rejected.py`, `repro/provider_503.py`: reproduction scripts for the findings.
 - `FINDINGS.md`: raw log of what was run and seen.
 - `tests/test_rules.py`: tests.
