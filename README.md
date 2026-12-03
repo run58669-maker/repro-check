@@ -6,6 +6,8 @@ You give it a draft bug report. It searches the target repository's existing iss
 
 The hackathon asks for bug reports with reproduction steps, expected and actual behaviour, and evidence. The OpenMinion repository had 215 open issues on 2026-12-03 (GitHub API). This tool is for the step before pressing "Submit new issue".
 
+Demo video (3:20, no sound, captions): [`demo/demo.mp4`](https://github.com/run58669-maker/repro-check/blob/main/demo/demo.mp4).
+
 ## What a run looks like
 
 Both runs are copied from `demo/transcript.txt`, recorded on 2026-12-03 at 21:02 JST with `gemini-3.1-flash-lite` (free tier).
@@ -166,7 +168,7 @@ What worked, measured over the runs listed in `FINDINGS.md`:
 | Block | Used here | Result on 0.1.25 with the `gemini` preset |
 |---|---|---|
 | `openminion setup --provider ... --no-chat` | yes | Works. Writes `./.openminion/agents.json`; docs/getting-started.md says setup writes `~/.openminion/agents.json` (`repro/setup_config_path.py`). I found no upstream report and filed it as [openminion#976](https://github.com/openminion/openminion/issues/976); the draft is `samples/report4.md`. |
-| `openminion doctor --check-turn` | yes | Works. When the provider returns 503 it sends 9 requests in 3.6 seconds (`repro/provider_503.py`, no real provider needed). This is the fixed retry schedule already reported in #717 and #759, not a new bug. With 429 and `Retry-After` it sends 1 request, which matches the #717 fix released in 0.1.24. |
+| `openminion doctor --check-turn` | yes | Works. When the provider returns 503 it sends 9 requests in under four seconds (`repro/provider_503.py`, no real provider needed). This is the fixed retry schedule already reported in #717 and #759, not a new bug. With 429 and `Retry-After` it sends 1 request, which matches the #717 fix released in 0.1.24. |
 | `Agent.run` with `@tool` and `forced_tools` | yes | Works. This is what the tool is built on. On `gemini-3.5-flash-lite`, a forced first call with one argument was accepted first time in 17 of 17 runs; with ten arguments or none it was mostly rejected (`FINDINGS.md`). On `gemini-3.1-flash-lite` and `gemini-3-flash-preview`, all 19 saved runs of the final design finished in the first attempt of the main turn (17 and 2 runs). |
 | Several tool calls in one turn | yes | Works. Calls after the first do not carry `task_update`. |
 | `Agent.run`, plain turn | tested | First turn replaced by a canned clarify reply on `gemini-3.5-flash-lite` and `gemini-2.5-flash` (upstream #719). |
@@ -201,7 +203,7 @@ Scripts that reproduce the tested rows are in `repro/`. The raw log with times i
 - `repro_check.py`: the agent.
 - `samples/`: five draft reports. `report1` to `report3` are my first two findings written as if they were new; both turned out to be duplicates. `report4` and `report5` are a complete and a careless draft of the third.
 - `runs/`: JSON output of real runs. `runs/boolean_design/`, `runs/reverted_design/` and `runs/experiments/` hold output from earlier designs.
-- `demo/transcript.txt`: one recorded terminal session with every command in this README. It shows 30 tests; one rule and its test were added after the recording. `demo/script.md`: the video script.
+- `demo/transcript.txt`: one recorded terminal session with every command in this README. It shows 30 tests; one rule and its test were added after the recording. `demo/demo.mp4`: the demo video, a replay of that transcript rendered by `demo/make_video.py`. `demo/script.md`: its scenes and captions.
 - `repro/second_turn.py`, `repro/why_rejected.py`, `repro/provider_503.py`, `repro/setup_config_path.py`: reproduction scripts for the findings.
 - `FINDINGS.md`: raw log of what was run and seen.
 - `tests/test_rules.py`: tests.
