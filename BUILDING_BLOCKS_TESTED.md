@@ -4,7 +4,7 @@ This file repeats one section of [README.md](README.md) for the hackathon submis
 
 | Block | Used here | Result on 0.1.25 with the `gemini` preset |
 |---|---|---|
-| `openminion setup --provider ... --no-chat` | yes | Works. Writes `./.openminion/agents.json`; docs/getting-started.md says setup writes `~/.openminion/agents.json` (`repro/setup_config_path.py`). I found no upstream report; draft in `samples/report4.md`. |
+| `openminion setup --provider ... --no-chat` | yes | Works. Writes `./.openminion/agents.json`; docs/getting-started.md says setup writes `~/.openminion/agents.json` (`repro/setup_config_path.py`). I found no upstream report and filed it as [openminion#976](https://github.com/openminion/openminion/issues/976); the draft is `samples/report4.md`. |
 | `openminion doctor --check-turn` | yes | Works. When the provider returns 503 it sends 9 requests in 3.6 seconds (`repro/provider_503.py`, no real provider needed). This is the fixed retry schedule already reported in #717 and #759, not a new bug. With 429 and `Retry-After` it sends 1 request, which matches the #717 fix released in 0.1.24. |
 | `Agent.run` with `@tool` and `forced_tools` | yes | Works. This is what the tool is built on. On `gemini-3.5-flash-lite`, a forced first call with one argument was accepted first time in 17 of 17 runs; with ten arguments or none it was mostly rejected (`FINDINGS.md`). On `gemini-3.1-flash-lite` and `gemini-3-flash-preview`, all 19 saved runs of the final design finished in the first attempt of the main turn (17 and 2 runs). |
 | Several tool calls in one turn | yes | Works. Calls after the first do not carry `task_update`. |
