@@ -8,6 +8,7 @@ import logging
 import sys
 import pathlib
 import urllib.error
+import urllib.parse
 
 import pytest
 
@@ -27,13 +28,40 @@ def call(tool_obj, **kwargs):
     return tool_obj(**kwargs)
 
 
+DRAFT = """# Crash on start
+
+OpenMinion 0.1.25, Windows 11.
+
+## Steps
+
+1. Run `openminion doctor --check-turn`.
+
+## Expected
+
+The command should exit with code 0.
+
+## Actual
+
+It exits with code 1 and prints `status=fail`.
+"""
+
+FULL = dict(
+    steps_passage="Run openminion doctor --check-turn.",
+    expected_passage="The command should exit with code 0.",
+    actual_passage="It exits with code 1",
+    evidence_passage="status=fail",
+    version_passage="OpenMinion 0.1.25, Windows 11.",
+)
+ALL_OK = {name: True for name in rc.CHECKS}
+
+
+def checks(**overrides):
+    return {**ALL_OK, **overrides}
+
+
 def verdict(**overrides) -> rc.Verdict:
     base = dict(
-        has_steps=True,
-        has_expected=True,
-        has_actual=True,
-        has_evidence=True,
-        has_version=True,
+        **FULL,
         missing=[],
         possible_duplicates=[],
         verdict="ready",
@@ -48,13 +76,14 @@ SEEN = {719: {"title": "An invalid optional task_update", "state": "open", "url"
 
 @pytest.fixture(autouse=True)
 def fresh_state():
-    rc._state.update(repo="openminion/openminion", calls=[], seen={}, verdict=None, verdict_error=None)
+    rc._state.update(repo="openminion/openminion", calls=[], seen={}, verdict=None, verdict_error=None,
+                     fallback=False)
     yield
 
 
 def test_duplicate_the_search_returned_is_kept():
     v = verdict(verdict="likely_duplicate", possible_duplicates=[rc.Duplicate(number=719, why="same")])
-    final, confirmed, dropped = rc.settle(v, SEEN)
+    final, confirmed, dropped = rc.settle(v, SEEN, ALL_OK)
     assert final == "likely_duplicate"
     assert [d["number"] for d in confirmed] == [719]
     assert confirmed[0]["url"] == "https://example.test/719"
@@ -63,7 +92,7 @@ def test_duplicate_the_search_returned_is_kept():
 
 def test_issue_number_the_search_never_returned_is_dropped():
     v = verdict(verdict="likely_duplicate", possible_duplicates=[rc.Duplicate(number=4242, why="made up")])
-    final, confirmed, dropped = rc.settle(v, SEEN)
+    final, confirmed, dropped = rc.settle(v, SEEN, ALL_OK)
     assert confirmed == []
     assert dropped == [4242]
     assert final == "ready"
@@ -72,28 +101,79 @@ def test_issue_number_the_search_never_returned_is_dropped():
 def test_unconfirmed_duplicate_with_gaps_becomes_needs_work():
     v = verdict(
         verdict="likely_duplicate",
-        has_expected=False,
         missing=["expected behaviour"],
         possible_duplicates=[rc.Duplicate(number=4242, why="made up")],
     )
-    assert rc.settle(v, SEEN)[0] == "needs_work"
+    assert rc.settle(v, SEEN, checks(expected=False))[0] == "needs_work"
+
+
+def test_ready_with_a_confirmed_duplicate_becomes_likely_duplicate():
+    v = verdict(possible_duplicates=[rc.Duplicate(number=719, why="related")])
+    assert rc.settle(v, SEEN, ALL_OK)[0] == "likely_duplicate"
+    assert rc.settle(v, SEEN, checks(evidence=False))[0] == "likely_duplicate"
+
+
+def test_ready_with_only_an_unconfirmed_duplicate_stays_ready():
+    v = verdict(possible_duplicates=[rc.Duplicate(number=4242, why="made up")])
+    assert rc.settle(v, SEEN, ALL_OK)[0] == "ready"
 
 
 def test_ready_with_a_failed_core_check_becomes_needs_work():
-    assert rc.settle(verdict(has_evidence=False), SEEN)[0] == "needs_work"
+    assert rc.settle(verdict(), SEEN, checks(evidence=False))[0] == "needs_work"
 
 
 def test_missing_version_alone_does_not_block_ready():
-    assert rc.settle(verdict(has_version=False), SEEN)[0] == "ready"
+    assert rc.settle(verdict(), SEEN, checks(version=False))[0] == "ready"
+
+
+def test_quotes_found_in_the_draft_pass_ignoring_case_whitespace_and_markdown():
+    result, unverified = rc.verify_quotes(verdict(steps_passage="run   `OPENMINION doctor --check-turn`."), DRAFT)
+    assert result == ALL_OK
+    assert unverified == []
+
+
+def test_an_empty_quote_fails_the_check_without_being_reported_as_unverified():
+    result, unverified = rc.verify_quotes(verdict(expected_passage=""), DRAFT)
+    assert result["expected"] is False
+    assert unverified == []
+
+
+def test_a_quote_that_is_not_in_the_draft_fails_and_is_reported():
+    result, unverified = rc.verify_quotes(verdict(expected_passage="It should retry with backoff."), DRAFT)
+    assert result["expected"] is False
+    assert unverified == ["expected"]
+
+
+def test_a_line_break_sent_as_backslash_n_is_treated_as_whitespace():
+    passage = "## Steps" + chr(92) + "n" + chr(92) + "n1. Run openminion doctor --check-turn."
+    result, unverified = rc.verify_quotes(verdict(steps_passage=passage), DRAFT)
+    assert result["steps"] is True
+    assert unverified == []
+
+
+def test_the_same_passage_does_not_prove_two_items():
+    same = "Run openminion doctor --check-turn."
+    result, unverified = rc.verify_quotes(verdict(steps_passage=same, expected_passage=same), DRAFT)
+    assert result["steps"] is True
+    assert result["expected"] is False
+    assert unverified == ["expected"]
+
+
+def test_a_quote_shorter_than_the_minimum_fails():
+    result, _ = rc.verify_quotes(verdict(evidence_passage="fail"), DRAFT)
+    assert result["evidence"] is False
+
+
+def test_an_elided_quote_passes_only_if_every_part_is_in_the_draft():
+    ok, _ = rc.verify_quotes(verdict(actual_passage="It exits with code 1 ... prints status=fail"), DRAFT)
+    bad, _ = rc.verify_quotes(verdict(actual_passage="It exits with code 1 ... and deletes the config"), DRAFT)
+    assert ok["actual"] is True
+    assert bad["actual"] is False
 
 
 def submit(**overrides):
     args = dict(
-        has_steps=True,
-        has_expected=True,
-        has_actual=True,
-        has_evidence=True,
-        has_version=True,
+        **FULL,
         missing=[],
         duplicate_numbers=[],
         duplicate_reasons=[],
@@ -104,12 +184,42 @@ def submit(**overrides):
     return call(rc.submit_verdict, **args)
 
 
+TWO_EMPTY_SEARCHES = [{"query": "a b", "hits": 0}, {"query": "c d", "hits": 0}]
+
+
+def test_submit_verdict_is_rejected_until_a_second_search_when_nothing_was_found():
+    rc._state["calls"] = TWO_EMPTY_SEARCHES[:1]
+    assert submit().startswith("rejected: the issue search has found nothing yet")
+    assert rc._state["verdict"] is None
+    rc._state["calls"] = list(TWO_EMPTY_SEARCHES)
+    assert submit() == "verdict recorded"
+
+
+def test_submit_verdict_is_accepted_after_one_search_that_found_something():
+    rc._state["calls"] = [{"query": "a b", "hits": 1}]
+    rc._state["seen"] = dict(SEEN)
+    assert submit() == "verdict recorded"
+
+
+def test_the_search_rule_does_not_apply_in_the_fallback_turn():
+    rc._state["fallback"] = True
+    assert submit() == "verdict recorded"
+
+
 def test_submit_verdict_records_a_valid_verdict():
+    rc._state["calls"] = list(TWO_EMPTY_SEARCHES)
     assert submit(verdict=" Needs_Work ", missing=["steps"]) == "verdict recorded"
     assert rc._state["verdict"].verdict == "needs_work"
 
 
+def test_submit_verdict_drops_a_missing_item_that_only_says_none():
+    rc._state["calls"] = list(TWO_EMPTY_SEARCHES)
+    assert submit(verdict="ready", missing=["None", " n/a ", "", "the version"]) == "verdict recorded"
+    assert rc._state["verdict"].missing == ["the version"]
+
+
 def test_submit_verdict_rejects_an_unknown_verdict_value():
+    rc._state["calls"] = list(TWO_EMPTY_SEARCHES)
     reply = submit(verdict="maybe")
     assert reply.startswith("rejected")
     assert rc._state["verdict"] is None
@@ -117,6 +227,7 @@ def test_submit_verdict_rejects_an_unknown_verdict_value():
 
 
 def test_submit_verdict_pairs_numbers_with_reasons_and_tolerates_missing_reasons():
+    rc._state["calls"] = list(TWO_EMPTY_SEARCHES)
     submit(verdict="likely_duplicate", duplicate_numbers=[719, 895], duplicate_reasons=["same cause"])
     dups = rc._state["verdict"].possible_duplicates
     assert [(d.number, d.why) for d in dups] == [(719, "same cause"), (895, "")]
@@ -157,6 +268,69 @@ def test_search_issues_stops_at_the_budget(monkeypatch):
         assert call(rc.search_issues, query="a b") == "no matching issues"
     assert "budget" in call(rc.search_issues, query="a b")
     assert len(rc._state["calls"]) == rc.MAX_SEARCHES
+
+
+def test_search_issues_retries_once_with_any_keyword_and_says_so(monkeypatch):
+    urls = []
+
+    def fake_urlopen(request, timeout):
+        urls.append(urllib.parse.unquote(request.full_url))
+        if " OR " not in urls[-1]:
+            return FakeResponse(b'{"items": []}')
+        payload = {"items": [{"number": 719, "title": "T", "state": "open", "html_url": "u"}]}
+        return FakeResponse(json.dumps(payload).encode())
+
+    monkeypatch.setattr(rc.urllib.request, "urlopen", fake_urlopen)
+    out = call(rc.search_issues, query="task conditions OR gemini")
+    assert len(urls) == 2
+    assert urls[1].endswith("is:issue task OR conditions OR gemini")
+    assert out.splitlines()[0].startswith("no issue contains all the keywords")
+    assert out.splitlines()[1] == "#719 [open] T"
+    assert rc._state["calls"] == [{"query": "task conditions gemini", "all_keywords": 0, "any_keyword": True, "hits": 1}]
+
+
+def test_search_issues_tops_up_a_short_result_with_any_keyword_matches(monkeypatch):
+    def issue(number):
+        return {"number": number, "title": f"T{number}", "state": "open", "html_url": "u"}
+
+    def fake_urlopen(request, timeout):
+        loose = " OR " in urllib.parse.unquote(request.full_url)
+        numbers = [834, 882, 759, 717, 888] if loose else [834, 488]
+        return FakeResponse(json.dumps({"items": [issue(n) for n in numbers]}).encode())
+
+    monkeypatch.setattr(rc.urllib.request, "urlopen", fake_urlopen)
+    out = call(rc.search_issues, query="doctor check-turn retry").splitlines()
+    assert out[:2] == ["#834 [open] T834", "#488 [open] T488"]
+    assert out[2].startswith("other issues that contain any of the keywords")
+    assert out[3:] == ["#882 [open] T882", "#759 [open] T759", "#717 [open] T717", "#888 [open] T888"]
+    assert {717, 759} <= set(rc._state["seen"])
+    assert rc._state["calls"] == [{"query": "doctor check-turn retry", "all_keywords": 2, "any_keyword": True, "hits": 6}]
+
+
+def test_search_issues_does_not_top_up_a_full_result(monkeypatch):
+    urls = []
+
+    def fake_urlopen(request, timeout):
+        urls.append(request.full_url)
+        items = [{"number": n, "title": "T", "state": "open", "html_url": "u"} for n in range(1, rc.PER_SEARCH + 1)]
+        return FakeResponse(json.dumps({"items": items}).encode())
+
+    monkeypatch.setattr(rc.urllib.request, "urlopen", fake_urlopen)
+    out = call(rc.search_issues, query="a b")
+    assert len(urls) == 1
+    assert len(out.splitlines()) == rc.PER_SEARCH
+
+
+def test_search_issues_does_not_retry_a_single_keyword(monkeypatch):
+    urls = []
+
+    def fake_urlopen(request, timeout):
+        urls.append(request.full_url)
+        return FakeResponse(b'{"items": []}')
+
+    monkeypatch.setattr(rc.urllib.request, "urlopen", fake_urlopen)
+    assert call(rc.search_issues, query="doctor") == "no matching issues"
+    assert len(urls) == 1
 
 
 def test_search_issues_reports_http_errors_without_raising(monkeypatch):
