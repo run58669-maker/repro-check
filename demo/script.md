@@ -1,6 +1,6 @@
 # Demo video
 
-`demo/demo.mp4`: 3 minutes 20 seconds, 1280x720, no sound, captions on screen.
+`docs/demo.mp4`: 3 minutes 20 seconds, 1280x720, no sound, captions on screen.
 
 The video is not a screen recording. `demo/make_video.py` renders it from `demo/transcript.txt`, the terminal session recorded on 2026-12-03 at 21:02-21:14 JST with `gemini-3.1-flash-lite` (free tier). Commands are typed out, the recorded output follows, and the time each command took is shown as `[wait cut: the command took N s]`. The one scene that is not from the transcript is the test run: the script runs `pytest` while rendering and shows that output (`31 passed`; the transcript has 30 because one rule was added after the recording).
 

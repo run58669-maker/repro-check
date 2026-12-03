@@ -1,4 +1,4 @@
-"""Render demo/demo.mp4 from demo/transcript.txt.
+"""Render docs/demo.mp4 from demo/transcript.txt.
 
 Run from the repository root on Windows (it uses Consolas and Segoe UI) with Pillow
 and ffmpeg installed: python demo/make_video.py. Frames go to _local/video/.
@@ -287,6 +287,6 @@ print("frames", len(frames), "seconds", round(total, 1), "rows", ROWS, "cols", C
 result = subprocess.run(
     ["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "list.txt",
      "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-     "-threads", "2", "-movflags", "+faststart", "../../demo/demo.mp4"],
+     "-threads", "2", "-movflags", "+faststart", "../../docs/demo.mp4"],
     cwd=OUT, capture_output=True, text=True)
 print("ffmpeg", result.returncode, result.stderr[-400:])
