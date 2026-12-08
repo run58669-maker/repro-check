@@ -132,7 +132,7 @@ pip install pytest
 python -m pytest tests -q
 ```
 
-45 tests, no model and no network. They cover the rules the application owns. The recorded session in `demo/transcript.txt` shows `30 passed`: 15 tests were added after it was recorded, one before the first submission and 14 after a review (see the last entry of `FINDINGS.md`). The second recording, `demo/transcript_2.txt`, shows `45 passed`.
+45 tests, no model and no network. They cover the rules the application owns. The recorded session in `demo/transcript.txt` shows `30 passed`: 15 tests were added after it was recorded, one before the first submission and 14 after a review (see the 2026-12-03 22:47 JST entry of `FINDINGS.md`). The second recording, `demo/transcript_2.txt`, shows `45 passed`.
 
 ## How it uses the OpenMinion SDK
 
