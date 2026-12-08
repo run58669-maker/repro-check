@@ -87,7 +87,9 @@ The four outputs of the recording are saved as JSON in `runs/`.
 - `samples/report5.md`: for "expected" the model quoted "There is nothing in my home folder." That sentence is in the draft, so the application accepted it. It states what happened, and the draft still has no expected result. See the first item under Limits.
 - `python -m pytest tests -q` prints `45 passed`.
 
-On the same day I tried to record on `gemini-3-flash-preview`. The first run ended with a turn timeout after 180 seconds, the second with the provider's HTTP 503. One direct request to that model afterwards returned HTTP 429 with the free tier's per-day quota id. No run on that model is recorded.
+On the same day I tried to record on `gemini-3-flash-preview`. The first run ended with a turn timeout after 180 seconds, the second with the provider's HTTP 503. One direct request to that model afterwards returned HTTP 429 with the free tier's per-day quota id. No run from that day is recorded.
+
+On 2026-12-08 at 20:24 JST I tried again, at commit `8c807c0`. Two drafts got a verdict and the third run ended with the provider's HTTP 429, so the script stopped and `report5` was not run. The partial recording is `demo/transcript_gemini3_partial.txt`; its two outputs are `runs/20261208-*.json`. `report2` came out `likely_duplicate` with #719, as on the smaller model. `report3` came out `ready` with no duplicate listed: the model wrote that it had found #717 and #759 and that neither covers the nine requests of `doctor --check-turn`, so the application had no listed issue to act on. On `gemini-3.1-flash-lite` the same draft was recorded as `likely_duplicate` with #717. Two runs do not show which reading is right.
 
 ## Setup
 
