@@ -220,7 +220,7 @@ I stopped the script after the second run. At 18:36 one direct request to the sa
 
 ## 2026-12-08 20:24-20:29 JST: two verdicts on `gemini-3-flash-preview`, then HTTP 429
 
-Commit `8c807c0`. At 20:24 one direct request to the model returned HTTP 200. Then one run per draft, with a 65-second wait before report3 and before report4, recorded in `demo/transcript_gemini3_partial.txt`.
+Commit `8c807c0`. At 20:24 one direct request to the model was made and answered; its output was not saved. Then one run per draft, recorded in `demo/transcript_gemini3_partial.txt`.
 
 | Saved | Draft | Result |
 |---|---|---|
